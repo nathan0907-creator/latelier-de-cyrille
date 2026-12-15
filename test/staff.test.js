@@ -96,3 +96,53 @@ test('fichier clients : une fiche créée à la main, avant tout rendez-vous', a
   assert.equal((await call('DELETE', '/api/salon/clients', { key: 'nom:ines martin' })).status, 200);
   assert.equal(site.app.clients.all()['nom:ines martin'], undefined);
 });
+
+test('contrat : CDI, CDD ou stage, date de fin, fin de contrat', async t => {
+  const { call } = await signedIn(t);
+  // Sans contrat précisé : CDI sans date de fin.
+  const julie = (await call('POST', '/api/salon/staff', { name: 'Julie' })).json.person;
+  assert.equal(julie.contract, 'cdi');
+  assert.equal(julie.endDate, '');
+  // CDD et stage : date de fin obligatoire, et pas dans le passé.
+  assert.equal((await call('POST', '/api/salon/staff', { name: 'Emma', contract: 'cdd' })).status, 400);
+  assert.equal((await call('POST', '/api/salon/staff', { name: 'Emma', contract: 'stage', endDate: '2026-10-01' })).status, 400);
+  assert.equal((await call('POST', '/api/salon/staff', { name: 'Emma', contract: 'interim' })).status, 400);
+  const emma = (await call('POST', '/api/salon/staff', { name: 'Emma', contract: 'stage', endDate: TUESDAY })).json.person;
+  assert.equal(emma.endDate, TUESDAY);
+  // CDI avec une date de fin : permis.
+  assert.equal((await call('POST', '/api/salon/staff', { name: 'Lina', contract: 'cdi', endDate: '2026-12-31' })).status, 201);
+
+  // Après la fin du stage : pas de rendez-vous sur sa ligne.
+  const late = await call('POST', '/api/salon/bookings', { serviceId: 'court', date: '2026-10-14', time: '10:00', name: 'Léa Dupont', staff: emma.id });
+  assert.equal(late.status, 400);
+  assert.match(late.json.fields.staff, /13\/10\/2026/);
+  assert.equal((await call('POST', '/api/salon/bookings', { serviceId: 'court', date: TUESDAY, time: '10:00', name: 'Léa Dupont', staff: emma.id })).status, 201);
+
+  // « Oui, la garder » : nouveau contrat.
+  const kept = await call('PATCH', `/api/salon/staff/${emma.id}`, { contract: 'cdd', endDate: '2027-03-31' });
+  assert.equal(kept.status, 200);
+  assert.deepEqual([kept.json.person.contract, kept.json.person.endDate], ['cdd', '2027-03-31']);
+  assert.equal((await call('PATCH', `/api/salon/staff/${emma.id}`, { contract: 'stage' })).status, 400);
+  assert.equal((await call('PATCH', '/api/salon/staff/inconnue', { contract: 'cdi' })).status, 404);
+});
+
+test('fin de contrat sans réponse : la ligne part toute seule après 7 jours', () => {
+  const { createStaff, isEnded } = require('../src/staff');
+  const { testConfig, testStore } = require('./helpers');
+  const store = testStore(testConfig());
+  let today = '2026-10-12';
+  const staff = createStaff({ store, clock: () => ({ date: today }) });
+  const emma = staff.add({ name: 'Emma', contract: 'stage', endDate: '2026-10-20' }).person;
+  staff.add({ name: 'Julie' });
+
+  today = '2026-10-20';
+  assert.equal(isEnded(emma, today), false, 'le dernier jour compte encore');
+  today = '2026-10-21';
+  assert.equal(isEnded(emma, today), true);
+  assert.deepEqual(staff.expire(), [], 'on attend sa réponse');
+  today = '2026-10-27';
+  assert.deepEqual(staff.expire(), []);
+  today = '2026-10-28';
+  assert.equal(staff.expire().length, 1);
+  assert.deepEqual(staff.all().map(p => p.name), ['Julie']);
+});

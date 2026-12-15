@@ -36,6 +36,12 @@ function createBookings({ config, store, clock, closures = () => store.closures.
     const id = typeof value === 'string' ? value : '';
     return !id || store.staff.all().some(person => person.id === id) ? id : null;
   };
+  /** Le message d'erreur si son contrat sera fini ce jour-là, sinon ''. */
+  const contractProblem = (id, date) => {
+    const person = id && store.staff.all().find(p => p.id === id);
+    return person?.endDate && date > person.endDate
+      ? `Son contrat se termine le ${person.endDate.split('-').reverse().join('/')}.` : '';
+  };
 
 
   /**
@@ -68,6 +74,7 @@ function createBookings({ config, store, clock, closures = () => store.closures.
     // En ligne, c'est toujours la coiffeuse ; au salon, elle choisit la ligne (une employée).
     const staff = mode === 'salon' ? readStaff(input.staff) : '';
     if (staff === null) fields.staff = "Cette employée n'existe plus.";
+    else if (contractProblem(staff, input.date)) fields.staff = contractProblem(staff, input.date);
     if (Object.keys(fields).length) return failure(400, 'Vérifiez les informations saisies.', { fields });
 
     const now = clock();
@@ -237,6 +244,7 @@ function createBookings({ config, store, clock, closures = () => store.closures.
     if (!booking) return failure(404, 'Rendez-vous introuvable.');
     const staff = readStaff(value);
     if (staff === null) return failure(400, "Cette employée n'existe plus.");
+    if (staff !== staffOf(booking) && contractProblem(staff, booking.date)) return failure(400, contractProblem(staff, booking.date));
     if (!force && booking.status !== 'cancelled' && staff !== staffOf(booking)
       && hasConflict(store.bookings.all(), booking.date, booking.start, { ...booking, staff }, booking.id)) {
       return failure(409, 'Elle a déjà un rendez-vous à ce moment-là.', { code: 'slot_taken' });
