@@ -429,6 +429,13 @@ function createApp({
     }
 
     const staffRoute = /^\/api\/salon\/staff\/([\w-]{4,40})$/.exec(pathname);
+    // Changer son contrat ({ contract, endDate }) : c'est aussi « oui, la garder » en fin de contrat.
+    if (staffRoute && method === 'PATCH') {
+      const result = staff.update(staffRoute[1], await readJson(req));
+      if (!result.ok) return reject(result);
+      events.send('salon', 'staff', { staff: result.staff });
+      return json(200, { person: result.person, staff: result.staff });
+    }
     if (staffRoute && method === 'DELETE') {
       const result = staff.remove(staffRoute[1]);
       if (!result.ok) return reject(result);
@@ -779,6 +786,12 @@ function createApp({
     bookings.purgeOld();
     clients.reconcile();
     clients.purge();
+    // Fin de contrat restée sans réponse : la ligne part toute seule.
+    const expired = staff.expire();
+    if (expired.length) {
+      events.send('salon', 'staff', { staff: staff.all() });
+      for (const result of expired) for (const booking of result.moved) announce('updated', booking);
+    }
     auth.sweep();
     Object.values(limits).forEach(limiter => limiter.sweep());
   }

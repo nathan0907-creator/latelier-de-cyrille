@@ -2005,6 +2005,59 @@
   flex-basis: 100%;
 }
 
+/* Le contrat : changé depuis la liste, ou depuis l'encart de fin de contrat. */
+.staff-contract {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .75rem 1rem;
+  width: 100%;
+}
+
+.staff-contract .field {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.staff-contract .notice {
+  flex-basis: 100%;
+}
+
+/* En haut de l'espace salon : un contrat est terminé, la garder ou non ? */
+.contract-alerts {
+  display: grid;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+}
+
+.contract-alerts[hidden] {
+  display: none;
+}
+
+.contract-alert {
+  display: grid;
+  gap: .6rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--ink);
+  background: var(--marker);
+}
+
+.contract-alert-title {
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+  font-weight: 600;
+}
+
+.contract-alert-title .icon {
+  flex: none;
+  margin-top: .15em;
+}
+
+.contract-alert .field-hint {
+  margin: 0;
+}
+
 /* Fichier clients : le bouton « Nouvelle fiche » à côté de la recherche. */
 .clients-tools {
   display: flex;

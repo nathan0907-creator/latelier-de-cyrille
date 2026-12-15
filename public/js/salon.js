@@ -558,6 +558,7 @@ function mountDashboard() {
   }, icon('bell'));
   refs.stats = h('section', { class: 'stats', 'aria-label': "En un coup d'œil" });
   refs.pending = h('span', { class: 'count', hidden: true });
+  refs.contracts = h('section', { class: 'contract-alerts', 'aria-label': 'Fins de contrat', hidden: true });
   refs.tabs = h('nav', { class: 'views', 'aria-label': 'Vues' }, TABS.map(tab => h('button', {
     type: 'button', class: 'view-tab', dataset: { tab: tab.key }, 'aria-pressed': 'false', onclick: () => setTab(tab.key),
   }, icon(tab.icon), tab.label, tab.key === 'list' ? refs.pending : null)));
@@ -575,8 +576,10 @@ function mountDashboard() {
     h('div', { class: 'salon-body' },
       h('h1', { class: 'sr-only' }, 'Espace salon'),
       refs.stats,
+      refs.contracts,
       refs.tabs,
       refs.view));
+  staffView.renderAlerts(refs.contracts);
 
   setTab(state.tab);
   renderStats();
@@ -628,6 +631,7 @@ function setTab(tab) {
 function refresh() {
   if (!state.today || !refs.view) return;
   renderStats();
+  staffView.renderAlerts();
   VIEWS[state.tab].render();
   clientsView.render();
   refreshDetail();
